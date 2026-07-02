@@ -19,11 +19,12 @@
 
 import { useMemo, useState } from 'react';
 import { t } from '@apache-superset/core/translation';
-import { SupersetClient } from '@superset-ui/core';
-
-import rison from 'rison';
 import { useListViewResource } from 'src/views/CRUD/hooks';
 import { createErrorHandler, createFetchRelated } from 'src/views/CRUD/utils';
+import {
+  handleResourceDelete,
+  handleBulkResourceDelete,
+} from 'src/views/CRUD/deleteUtils';
 import withToasts from 'src/components/MessageToasts/withToasts';
 import SubMenu, { SubMenuProps } from 'src/features/home/SubMenu';
 import { DeleteModal, ConfirmStatusChange } from '@superset-ui/core/components';
@@ -87,38 +88,20 @@ function CssTemplatesList({
   const [templateCurrentlyDeleting, setTemplateCurrentlyDeleting] =
     useState<TemplateObject | null>(null);
 
+  const deleteCallbacks = { addSuccessToast, addDangerToast, refreshData };
+
   const handleTemplateDelete = ({ id, template_name }: TemplateObject) => {
-    SupersetClient.delete({
-      endpoint: `/api/v1/css_template/${id}`,
-    }).then(
-      () => {
-        refreshData();
-        setTemplateCurrentlyDeleting(null);
-        addSuccessToast(t('Deleted: %s', template_name));
-      },
-      createErrorHandler(errMsg =>
-        addDangerToast(
-          t('There was an issue deleting %s: %s', template_name, errMsg),
-        ),
-      ),
+    handleResourceDelete('css_template', id, template_name, deleteCallbacks, () =>
+      setTemplateCurrentlyDeleting(null),
     );
   };
 
   const handleBulkTemplateDelete = (templatesToDelete: TemplateObject[]) => {
-    SupersetClient.delete({
-      endpoint: `/api/v1/css_template/?q=${rison.encode(
-        templatesToDelete.map(({ id }) => id),
-      )}`,
-    }).then(
-      ({ json = {} }) => {
-        refreshData();
-        addSuccessToast(json.message);
-      },
-      createErrorHandler(errMsg =>
-        addDangerToast(
-          t('There was an issue deleting the selected templates: %s', errMsg),
-        ),
-      ),
+    handleBulkResourceDelete(
+      'css_template',
+      templatesToDelete,
+      deleteCallbacks,
+      t('templates'),
     );
   };
 
