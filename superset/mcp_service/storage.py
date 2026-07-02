@@ -179,7 +179,7 @@ def _create_redis_store(
         logger.info("Created wrapped MCP RedisStore")
         return store
     except Exception as e:
-        logger.error("Failed to create MCP store: %s", e)
+        logger.error("Failed to create MCP store: %s", e, exc_info=True)
         return None
 
 

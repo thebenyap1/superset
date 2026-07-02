@@ -741,8 +741,11 @@ def _create_auth_provider(flask_app: Any) -> Any | None:
                 type(auth_provider).__name__ if auth_provider else "None",
             )
         except Exception:
-            # Do not log the exception — it may contain secrets
+            # Do not log the exception — it may contain secrets.
+            # Fail closed: refuse to start without authentication rather
+            # than silently falling through to an unauthenticated server.
             logger.error("Failed to create auth provider from MCP_AUTH_FACTORY")
+            raise
     elif (
         flask_app.config.get("MCP_AUTH_ENABLED", False)
         or flask_app.config.get("MCP_API_KEY_ENABLED", False)
@@ -766,8 +769,11 @@ def _create_auth_provider(flask_app: Any) -> Any | None:
             # no secret material.
             raise
         except Exception:
-            # Do not log the exception — it may contain secrets
+            # Do not log the exception — it may contain secrets.
+            # Fail closed: refuse to start without authentication rather
+            # than silently falling through to an unauthenticated server.
             logger.error("Failed to create auth provider from default factory")
+            raise
     return auth_provider
 
 

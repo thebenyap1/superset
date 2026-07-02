@@ -2552,8 +2552,13 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
                     from_sql = parsed_script.format()
 
             except Exception as ex:
-                # Log the error but don't fail - RLS application is best-effort
-                logger.warning("Failed to apply RLS to virtual dataset SQL: %s", ex)
+                # Log the error but don't fail - RLS application is best-effort.
+                # Include full traceback so operators can diagnose the root cause.
+                logger.warning(
+                    "Failed to apply RLS to virtual dataset SQL: %s",
+                    ex,
+                    exc_info=True,
+                )
 
         cte = self.db_engine_spec.get_cte_query(from_sql)
         from_clause = (
@@ -3020,7 +3025,9 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
                 validation_query, tbl, cte or "", tp, processed_expression
             )
         except Exception as ex:
-            # Convert any exception to validation error format
+            logger.warning(
+                "Expression validation failed unexpectedly: %s", ex, exc_info=True
+            )
             error_msg = str(getattr(ex, "orig", ex))
             return ValidationResultDict(
                 valid=False,
