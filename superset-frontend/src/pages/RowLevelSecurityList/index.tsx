@@ -17,7 +17,6 @@
  * under the License.
  */
 import { t } from '@apache-superset/core/translation';
-import { SupersetClient } from '@superset-ui/core';
 import { useCallback, useMemo, useState } from 'react';
 import { ConfirmStatusChange, Tooltip } from '@superset-ui/core/components';
 import {
@@ -31,11 +30,14 @@ import {
 import { Icons } from '@superset-ui/core/components/Icons';
 import withToasts from 'src/components/MessageToasts/withToasts';
 import SubMenu, { SubMenuProps } from 'src/features/home/SubMenu';
-import rison from 'rison';
 import { useListViewResource } from 'src/views/CRUD/hooks';
 import RowLevelSecurityModal from 'src/features/rls/RowLevelSecurityModal';
 import { RLSObject } from 'src/features/rls/types';
 import { createErrorHandler, createFetchRelated } from 'src/views/CRUD/utils';
+import {
+  handleResourceDelete,
+  handleBulkResourceDelete,
+} from 'src/views/CRUD/deleteUtils';
 import { QueryObjectColumns } from 'src/views/CRUD/types';
 
 interface RLSProps {
@@ -79,38 +81,23 @@ function RowLevelSecurityList(props: RLSProps) {
     setRuleModalOpen(true);
   }, []);
 
+  const deleteCallbacks = { addSuccessToast, addDangerToast, refreshData };
+
   const handleRuleDelete = useCallback(
     (
       { id, name }: RLSObject,
-      refreshData: (arg0?: FetchDataConfig | null) => void,
-      addSuccessToast: (arg0: string) => void,
-      addDangerToast: (arg0: string) => void,
-    ) =>
-      SupersetClient.delete({
-        endpoint: `/api/v1/rowlevelsecurity/${id}`,
-      }).then(
-        () => {
-          refreshData();
-          addSuccessToast(t('Deleted %s', name));
-        },
-        createErrorHandler(errMsg =>
-          addDangerToast(t('There was an issue deleting %s: %s', name, errMsg)),
-        ),
-      ),
-    [],
+      _refreshData: (arg0?: FetchDataConfig | null) => void,
+      _addSuccessToast: (arg0: string) => void,
+      _addDangerToast: (arg0: string) => void,
+    ) => handleResourceDelete('rowlevelsecurity', id, name, deleteCallbacks),
+    [deleteCallbacks],
   );
   function handleBulkRulesDelete(rulesToDelete: RLSObject[]) {
-    const ids = rulesToDelete.map(({ id }) => id);
-    return SupersetClient.delete({
-      endpoint: `/api/v1/rowlevelsecurity/?q=${rison.encode(ids)}`,
-    }).then(
-      () => {
-        refreshData();
-        addSuccessToast(t(`Deleted`));
-      },
-      createErrorHandler(errMsg =>
-        addDangerToast(t('There was an issue deleting rules: %s', errMsg)),
-      ),
+    return handleBulkResourceDelete(
+      'rowlevelsecurity',
+      rulesToDelete,
+      deleteCallbacks,
+      t('rules'),
     );
   }
 

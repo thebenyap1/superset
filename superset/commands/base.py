@@ -15,8 +15,10 @@
 # specific language governing permissions and limitations
 # under the License.
 from abc import ABC, abstractmethod
+from functools import partial
 from typing import Any, Optional
 
+from flask_appbuilder import Model
 from flask_appbuilder.security.sqla.models import User
 
 from superset.commands.utils import compute_owner_list, populate_owner_list
@@ -41,6 +43,68 @@ class BaseCommand(ABC):
         Will raise exception if validation fails
         :raises: CommandException
         """
+
+
+class BaseBulkDeleteCommand(BaseCommand):
+    """Base class for bulk-delete commands that follow the standard pattern:
+
+    1. Find models by IDs via ``dao.find_by_ids``
+    2. Raise ``not_found`` when any ID is missing
+    3. Optionally check ownership (when ``forbidden`` is set)
+    4. Run subclass-specific validation via ``extra_validate``
+    5. Delete via ``dao.delete``
+
+    Subclasses **must** set the ``dao``, ``not_found``, and ``delete_failed``
+    class attributes.  Setting ``forbidden`` enables the ownership check.
+    Override ``extra_validate`` for domain-specific pre-delete checks.
+    """
+
+    from superset.commands.exceptions import (  # noqa: F811
+        CommandException,
+        DeleteFailedError,
+    )
+    from superset.daos.base import BaseDAO
+
+    dao: type[BaseDAO[Model]]
+    not_found: type[CommandException]
+    delete_failed: type[CommandException] = DeleteFailedError
+    forbidden: type[CommandException] | None = None
+
+    def __init__(self, model_ids: list[int]) -> None:
+        self._model_ids = model_ids
+        self._models: list[Model] = []
+
+    def run(self) -> None:
+        from superset.utils.decorators import on_error, transaction
+
+        @transaction(on_error=partial(on_error, reraise=self.delete_failed))
+        def _execute(cmd: "BaseBulkDeleteCommand") -> None:
+            cmd.validate()
+            cmd.dao.delete(cmd._models)
+
+        _execute(self)
+
+    def validate(self) -> None:
+        self._models = self.dao.find_by_ids(self._model_ids)
+        if not self._models or len(self._models) != len(self._model_ids):
+            raise self.not_found()
+        if self.forbidden is not None:
+            self._validate_ownership()
+        self.extra_validate()
+
+    def _validate_ownership(self) -> None:
+        from superset import security_manager
+        from superset.exceptions import SupersetSecurityException
+
+        assert self.forbidden is not None
+        for model in self._models:
+            try:
+                security_manager.raise_for_ownership(model)
+            except SupersetSecurityException as ex:
+                raise self.forbidden() from ex
+
+    def extra_validate(self) -> None:
+        """Override in subclasses for additional validation."""
 
 
 class CreateMixin:  # pylint: disable=too-few-public-methods

@@ -26,12 +26,15 @@ import {
 import { styled } from '@apache-superset/core/theme';
 import { useCallback, useMemo, useState, MouseEvent } from 'react';
 import { Link, useHistory } from 'react-router-dom';
-import rison from 'rison';
 import {
   createErrorHandler,
   createFetchDistinct,
   createFetchRelated,
 } from 'src/views/CRUD/utils';
+import {
+  handleResourceDelete,
+  handleBulkResourceDelete,
+} from 'src/views/CRUD/deleteUtils';
 import { useSelector } from 'react-redux';
 import {
   ConfirmStatusChange,
@@ -291,18 +294,11 @@ function SavedQueryList({
     [addDangerToast, addSuccessToast],
   );
 
+  const deleteCallbacks = { addSuccessToast, addDangerToast, refreshData };
+
   const handleQueryDelete = ({ id, label }: SavedQueryObject) => {
-    SupersetClient.delete({
-      endpoint: `/api/v1/saved_query/${id}`,
-    }).then(
-      () => {
-        refreshData();
-        setQueryCurrentlyDeleting(null);
-        addSuccessToast(t('Deleted: %s', label));
-      },
-      createErrorHandler(errMsg =>
-        addDangerToast(t('There was an issue deleting %s: %s', label, errMsg)),
-      ),
+    handleResourceDelete('saved_query', id, label, deleteCallbacks, () =>
+      setQueryCurrentlyDeleting(null),
     );
   };
 
@@ -322,20 +318,11 @@ function SavedQueryList({
   };
 
   const handleBulkQueryDelete = (queriesToDelete: SavedQueryObject[]) => {
-    SupersetClient.delete({
-      endpoint: `/api/v1/saved_query/?q=${rison.encode(
-        queriesToDelete.map(({ id }) => id),
-      )}`,
-    }).then(
-      ({ json = {} }) => {
-        refreshData();
-        addSuccessToast(json.message);
-      },
-      createErrorHandler(errMsg =>
-        addDangerToast(
-          t('There was an issue deleting the selected queries: %s', errMsg),
-        ),
-      ),
+    handleBulkResourceDelete(
+      'saved_query',
+      queriesToDelete,
+      deleteCallbacks,
+      t('queries'),
     );
   };
 
