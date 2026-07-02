@@ -854,8 +854,12 @@ class RedisRateLimiter:
             return False, rate_limit_info
 
         except Exception as e:
-            logger.warning("Redis rate limiter error: %s, allowing request", e)
-            # On Redis error, allow the request
+            logger.warning(
+                "Redis rate limiter error: %s, allowing request",
+                e,
+                exc_info=True,
+            )
+            # On Redis error, allow the request (fail-open)
             return False, {
                 "limit": limit,
                 "remaining": limit,
@@ -1110,6 +1114,7 @@ class FieldPermissionsMiddleware(Middleware):
 
             return getattr(g, "user", None)
         except Exception:
+            logger.debug("Flask g context unavailable, falling back to get_user_id")
             # Try to get user from core utils
             try:
                 user_id = get_user_id()
@@ -1121,7 +1126,7 @@ class FieldPermissionsMiddleware(Middleware):
                     return db.session.query(User).filter_by(id=user_id).first()
             except Exception as e:
                 logger.debug("Could not get user from session: %s", e)
-                return None
+            return None
 
     def _filter_response(self, response: Any, object_type: str, user: Any) -> Any:
         """

@@ -110,8 +110,8 @@ class BaseCore(ABC):
         self.logger.info(message)
 
     def _log_warning(self, message: str) -> None:
-        """Log a warning message."""
-        self.logger.warning(message)
+        """Log a warning message with traceback if in an exception handler."""
+        self.logger.warning(message, exc_info=True)
 
 
 class ModelListCore(BaseCore, Generic[L]):
